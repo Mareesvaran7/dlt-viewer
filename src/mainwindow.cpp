@@ -6740,7 +6740,7 @@ void MainWindow::updatePlugins() {
 }
 
 /* is called when the status of a plugin was changed ( disabled/enabled/show )  */
-void MainWindow::updatePlugin(PluginItem *item)
+bool MainWindow::updatePlugin(PluginItem *item)
 {
     item->takeChildren();
     bool ret = true;
@@ -6841,6 +6841,8 @@ void MainWindow::updatePlugin(PluginItem *item)
             item->dockWidget->hide();
         }
     }
+
+    return ret;
 }
 
 void MainWindow::versionString(const QDltMsg &msg)
@@ -6974,12 +6976,16 @@ void MainWindow::on_action_menuPlugin_Edit_triggered() {
                 m_tableModel->modelChanged();
             }
 
+            const QString previousFilename = item->getFilename();
             item->setFilename( dlg.getFilename() );
             item->setMode( dlg.getMode() );
             item->setType( dlg.getType() );
 
             /* update plugin item */
-            updatePlugin(item);
+            if (!updatePlugin(item)) {
+                item->setFilename(previousFilename);
+                item->update();
+            }
             item->savePluginModeToSettings();
 
             if (reloadCurrentLog)
@@ -8190,22 +8196,34 @@ void MainWindow::dropEvent(QDropEvent *event)
                     QDltPlugin* plugin = pluginManager.findPlugin(item);
                     if(plugin)
                     {
-                        plugin->loadConfig(filename);
-                        for(int num = 0; num < project.plugin->topLevelItemCount (); num++)
+                        if (!plugin->loadConfig(filename))
                         {
-                            PluginItem *pluginitem = (PluginItem*)project.plugin->topLevelItem(num);
-                            if(pluginitem->getPlugin() == plugin)
+                            QString err_header = "Plugin Error: ";
+                            err_header.append(plugin->name());
+                            QString err_body = err_header;
+                            err_body.append(" returned error:\n");
+                            err_body.append(plugin->error());
+                            err_body.append("\nin loadConfig!");
+                            ErrorMessage(QMessageBox::Critical, err_header, err_body);
+                        }
+                        else
+                        {
+                            for(int num = 0; num < project.plugin->topLevelItemCount (); num++)
                             {
-                                /* update plugin */
-                                pluginitem->setFilename( filename );
+                                PluginItem *pluginitem = (PluginItem*)project.plugin->topLevelItem(num);
+                                if(pluginitem->getPlugin() == plugin)
+                                {
+                                    /* update plugin */
+                                    pluginitem->setFilename( filename );
 
-                                /* update plugin item */
-                                updatePlugin(pluginitem);
-                                applyConfigEnabled(true);
+                                    /* update plugin item */
+                                    updatePlugin(pluginitem);
+                                    applyConfigEnabled(true);
 
-                                ui->tabWidget->setCurrentWidget(ui->tabPlugin);
+                                    ui->tabWidget->setCurrentWidget(ui->tabPlugin);
 
-                                break;
+                                    break;
+                                }
                             }
                         }
                     }

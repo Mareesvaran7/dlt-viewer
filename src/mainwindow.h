@@ -337,7 +337,7 @@ private:
     void loadPlugins();
     void updatePluginsECUList();
     void updatePlugins();
-    void updatePlugin(PluginItem *item);
+    bool updatePlugin(PluginItem *item);
     void versionString(const QDltMsg &msg);
     void pluginsAutoload(QString version);
 
